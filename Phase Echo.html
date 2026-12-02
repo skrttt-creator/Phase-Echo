@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase Echo // Фазовое Эхо</title>
+  <style>
+    :root {
+      --bg: #05070c;
+      --panel: rgba(9, 14, 24, 0.92);
+      --border: rgba(0, 240, 255, 0.24);
+      --cyan: #00f0ff;
+      --magenta: #ff2a85;
+      --enemy: #ff3b30;
+      --emerald: #00ff88;
+      --amber: #ffb800;
+      --text: #dce8f5;
+      --muted: #7a92ab;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030509;
+      color: var(--text);
+      font-family: 'Consolas', 'Cascadia Code', 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle at 50% 45%, #09101d 0%, #030509 75%);
+    }
+
+    /* TOP HUD */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sector-badge {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .sector-label {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .sector-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.4);
+    }
+
+    /* Battery bar */
+    .battery-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 150px;
+    }
+
+    .battery-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    #battery-val {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .battery-track {
+      width: 155px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #battery-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #00c46a, #00ff88);
+      box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+      transition: width 0.08s linear, background 0.2s ease;
+    }
+
+    /* Wave controls */
+    .tune-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .tune-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .tune-btn.freq-low {
+      border-color: rgba(0, 240, 255, 0.55);
+      color: #8cf7ff;
+    }
+
+    .tune-btn.freq-high {
+      border-color: rgba(255, 184, 0, 0.65);
+      color: #ffd66b;
+    }
+
+    .tune-btn.phase-pos {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.28);
+    }
+
+    .tune-btn.phase-neg {
+      border-color: var(--magenta);
+      color: var(--magenta);
+      box-shadow: 0 0 10px rgba(255, 42, 133, 0.28);
+    }
+
+    .kbd-hint {
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    #osc-canvas {
+      width: 96px;
+      height: 30px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* MAIN STAGE */
+    #stage-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 10px;
+    }
+
+    #canvas-frame {
+      position: relative;
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), inset 0 0 25px rgba(0, 240, 255, 0.05);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      background: var(--bg);
+      cursor: crosshair;
+    }
+
+    /* Subtle CRT scanline overlay */
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 3;
+    }
+
+    /* BOTTOM NAVIGATOR HUD */
+    #bottom-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 9px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      z-index: 10;
+      flex-shrink: 0;
+      min-height: 46px;
+    }
+
+    .nav-log {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .nav-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--emerald);
+      padding: 2px 7px;
+      border: 1px solid rgba(0, 255, 136, 0.4);
+      border-radius: 3px;
+      background: rgba(0, 255, 136, 0.08);
+      white-space: nowrap;
+    }
+
+    #nav-text {
+      font-size: 13px;
+      color: #d7ebf7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-controls-mini {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* OVERLAYS */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 7, 13, 0.9);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 660px;
+      background: linear-gradient(165deg, rgba(11, 18, 32, 0.98), rgba(6, 10, 18, 0.98));
+      border: 1px solid rgba(0, 240, 255, 0.38);
+      box-shadow: 0 0 50px rgba(0, 240, 255, 0.14);
+      border-radius: 8px;
+      padding: 26px 30px;
+      color: var(--text);
+    }
+
+    .modal-title {
+      margin: 0 0 6px 0;
+      font-size: 26px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+    }
+
+    .modal-sub {
+      margin: 0 0 18px 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #a9c0d8;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .rule-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 11px 13px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .rule-card h4 {
+      margin: 0 0 6px 0;
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .c-cyan { color: var(--cyan); }
+    .c-magenta { color: var(--magenta); }
+    .c-enemy { color: var(--enemy); }
+    .c-emerald { color: var(--emerald); }
+    .c-amber { color: var(--amber); }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+      font-size: 11.5px;
+      color: #b7cce0;
+    }
+
+    .ctrl-pill {
+      background: rgba(0, 240, 255, 0.07);
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      padding: 5px 9px;
+      border-radius: 4px;
+    }
+
+    .ctrl-pill b {
+      color: #ffffff;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px 18px;
+      background: linear-gradient(90deg, rgba(0, 240, 255, 0.2), rgba(0, 255, 136, 0.2));
+      border: 1px solid var(--cyan);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .primary-btn:hover {
+      background: linear-gradient(90deg, rgba(0, 240, 255, 0.36), rgba(0, 255, 136, 0.34));
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(0, 255, 136, 0.26);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .sector-select-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .sec-btn {
+      flex: 1;
+      padding: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .sec-btn:hover {
+      border-color: var(--cyan);
+      color: var(--text);
+    }
+
+    @media (max-width: 820px) {
+      .rules-grid { grid-template-columns: 1fr; }
+      .nav-controls-mini { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- TOP HUD -->
+    <div id="top-hud">
+      <div class="hud-group">
+        <div class="sector-badge">
+          <span class="sector-label">Сектор комплекса</span>
+          <span class="sector-name" id="hud-sector">1/3 — «Калибровка»</span>
+        </div>
+
+        <div class="battery-box">
+          <div class="battery-header">
+            <span>БАТАРЕЯ ДРОНА</span>
+            <span id="battery-val">100%</span>
+          </div>
+          <div class="battery-track">
+            <div id="battery-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button class="tune-btn freq-low" id="btn-freq" title="Переключить частоту (Q / E или 1 / 2)">
+          <span id="hud-freq">120 Гц (НИЗКАЯ)</span>
+          <span class="kbd-hint">Q/E</span>
+        </button>
+
+        <button class="tune-btn phase-pos" id="btn-phase" title="Инвертировать фазу (Shift / ПКМ)">
+          <span id="hud-phase">ФАЗА: +</span>
+          <span class="kbd-hint">Shift</span>
+        </button>
+
+        <canvas id="osc-canvas" width="96" height="30" title="Осциллограф активной волны"></canvas>
+      </div>
+
+      <div class="hud-group">
+        <button class="icon-btn" id="btn-help" title="Памятка по интерференции (H)">? Правила</button>
+        <button class="icon-btn" id="btn-restart" title="Перезапустить сектор (R)">↺ Сектор</button>
+        <button class="icon-btn" id="btn-mute" title="Звук (M)">🔊 Звук</button>
+      </div>
+    </div>
+
+    <!-- MAIN STAGE -->
+    <div id="stage-wrap">
+      <div id="canvas-frame">
+        <canvas id="game-canvas" width="960" height="600"></canvas>
+        <div class="scanlines"></div>
+
+        <!-- TITLE / BRIEFING OVERLAY -->
+        <div class="overlay" id="overlay-title">
+          <div class="modal">
+            <h1 class="modal-title">PHASE ECHO // ФАЗОВОЕ ЭХО</h1>
+            <p class="modal-sub">
+              Вы управляете акустическим дроном <b>«Камертон-7»</b> в обесточенной лаборатории волновой физики.
+              Ориентируйтесь в полной темноте по отражённым импульсам, обходите охранную систему <b>«Белый Шум»</b> и восстановите несущую частоту Главного передатчика.
+            </p>
+
+            <div class="rules-grid">
+              <div class="rule-card">
+                <h4 class="c-cyan">Эхолокация и волны</h4>
+                Нажимайте <b>Пробел</b> или <b>ЛКМ</b>, чтобы испустить волну. Лучи отражаются от стен, подсвечивая контуры лаборатории, шлюзы и сканеры.
+              </div>
+              <div class="rule-card">
+                <h4 class="c-emerald">Резонанс (Открытие шлюзов)</h4>
+                Настройте <b>ту же частоту</b> и <b>ту же фазу</b>, что указаны на шлюзе. Два точных импульса разрушат резонансный замок.
+              </div>
+              <div class="rule-card">
+                <h4 class="c-enemy">Противофаза (Защита)</h4>
+                Сканеры «Белый Шум» излучают красные волны. Пустите волну <b>той же частоты</b>, но <b>противоположной фазы</b> (<span class="c-cyan">+</span> против <span class="c-magenta">−</span>), чтобы погасить луч и отключить сканер на 6 сек.
+              </div>
+              <div class="rule-card">
+                <h4 class="c-amber">Энергия и укрытия</h4>
+                Импульс тратит 12% заряда (восстанавливается медленно или мгновенно у зелёных узлов зарядки). Стены блокируют лучи врага — прячьтесь за углами.
+              </div>
+            </div>
+
+            <div class="controls-row">
+              <span class="ctrl-pill"><b>WASD / Стрелки</b> — движение</span>
+              <span class="ctrl-pill"><b>Пробел / ЛКМ</b> — импульс</span>
+              <span class="ctrl-pill"><b>Q / E</b> или <b>1 / 2</b> — частота</span>
+              <span class="ctrl-pill"><b>Shift / ПКМ</b> — фаза (+ / −)</span>
+              <span class="ctrl-pill"><b>R</b> — рестарт</span>
+            </div>
+
+            <button class="primary-btn" id="btn-start">ЗАПУСТИТЬ ДРОНА «КАМЕРТОН-7»</button>
+            <div class="sector-select-row">
+              <button class="sec-btn" data-sector="0">Сектор 1: Калибровка</button>
+              <button class="sec-btn" data-sector="1">Сектор 2: Подавление</button>
+              <button class="sec-btn" data-sector="2">Сектор 3: Ядро Тишины</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- HELP OVERLAY -->
+        <div class="overlay hidden" id="overlay-help">
+          <div class="modal" style="max-width: 540px;">
+            <h2 class="modal-title" style="font-size: 20px;">ПАМЯТКА ИИ «РЕЗОНАНС»</h2>
+            <div class="rules-grid" style="grid-template-columns: 1fr;">
+              <div class="rule-card">
+                <h4 class="c-emerald">Конструктивная интерференция (Шлюзы)</h4>
+                Видите шлюз <b>[440 Гц | −]</b> → ставите <b>440 Гц</b> и фазу <b class="c-magenta">−</b> → делаете 2 импульса рядом со шлюзом.
+              </div>
+              <div class="rule-card">
+                <h4 class="c-cyan">Деструктивная интерференция (Сканеры)</h4>
+                Видите сканер <b>[120 Гц | +]</b> → ставите <b>120 Гц</b> и противоположную фазу <b class="c-magenta">−</b> → импульс гасит вражескую волну и глушит сканер на 6 сек.
+              </div>
+              <div class="rule-card">
+                <h4 class="c-amber">Подсказка по цветам</h4>
+                <span class="c-cyan">Голубой</span> — фаза <b>+</b> &nbsp;|&nbsp;
+                <span class="c-magenta">Пурпурный</span> — фаза <b>−</b> &nbsp;|&nbsp;
+                <span class="c-enemy">Красный</span> — «Белый Шум» &nbsp;|&nbsp;
+                <span class="c-emerald">Изумрудный</span> — зарядка / передатчик.
+              </div>
+            </div>
+            <button class="primary-btn" id="btn-close-help">ПРОДОЛЖИТЬ МИССИЮ</button>
+          </div>
+        </div>
+
+        <!-- SECTOR COMPLETE OVERLAY -->
+        <div class="overlay hidden" id="overlay-sector">
+          <div class="modal" style="max-width: 500px; text-align: center;">
+            <h2 class="modal-title" id="sector-done-title" style="color: var(--emerald);">СЕКТОР ПРОЙДЕН</h2>
+            <p class="modal-sub" id="sector-done-msg">Ретранслятор синхронизирован. Открыт шлюз в следующий сектор комплекса.</p>
+            <button class="primary-btn" id="btn-next-sector">ПЕРЕЙТИ В СЛЕДУЮЩИЙ СЕКТОР</button>
+          </div>
+        </div>
+
+        <!-- VICTORY OVERLAY -->
+        <div class="overlay hidden" id="overlay-victory">
+          <div class="modal" style="max-width: 560px; text-align: center;">
+            <h2 class="modal-title" style="color: var(--emerald);">НЕСУЩАЯ ЧАСТОТА ВОССТАНОВЛЕНА</h2>
+            <p class="modal-sub">
+              Главный передатчик активен. Система «Белый Шум» полностью нейтрализована, лаборатория волновой физики выведена из режима заглушения.
+            </p>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-val" id="stat-time">00:00</div>
+                <div class="stat-lbl">Время миссии</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" id="stat-pulses">0</div>
+                <div class="stat-lbl">Импульсов эха</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-val" id="stat-cancels">0</div>
+                <div class="stat-lbl">Волн погашено</div>
+              </div>
+            </div>
+            <button class="primary-btn" id="btn-replay">ИГРАТЬ СНОВА</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM AI NAVIGATOR HUD -->
+    <div id="bottom-hud">
+      <div class="nav-log">
+        <span class="nav-tag">ИИ «РЕЗОНАНС»</span>
+        <span id="nav-text">Ожидание запуска дрона «Камертон-7»...</span>
+      </div>
+      <div class="nav-controls-mini">
+        WASD: движение • Пробел/ЛКМ: эхо • Q/E: частота • Shift/ПКМ: фаза
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+       CONSTANTS & MATH UTILITIES
+       ========================================================================= */
+    const ARENA_W = 960;
+    const ARENA_H = 600;
+
+    const FREQ_CONFIG = {
+      LOW:  { id: 'LOW',  hz: 120, label: '120 Гц', fullLabel: '120 Гц (НИЗКАЯ)',  speed: 255, maxDist: 490, pitch: 220 },
+      HIGH: { id: 'HIGH', hz: 440, label: '440 Гц', fullLabel: '440 Гц (ВЫСОКАЯ)', speed: 390, maxDist: 380, pitch: 540 }
+    };
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function dist(x1, y1, x2, y2) {
+      return Math.hypot(x2 - x1, y2 - y1);
+    }
+
+    function phaseSign(p) {
+      return p > 0 ? '+' : '−';
+    }
+
+    function phaseColor(p) {
+      return p > 0 ? '#00f0ff' : '#ff2a85';
+    }
+
+    function phaseRGBA(p, a) {
+      return p > 0 ? `rgba(0, 240, 255, ${a})` : `rgba(255, 42, 133, ${a})`;
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // Segment intersection: ray (p1->p2) with segment (p3->p4). Returns {x, y, t} or null.
+    function intersectSegments(x1, y1, x2, y2, x3, y3, x4, y4) {
+      const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+      if (Math.abs(denom) < 1e-8) return null;
+      const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom;
+      const u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denom;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+        return {
+          x: x1 + t * (x2 - x1),
+          y: y1 + t * (y2 - y1),
+          t,
+          u
+        };
+      }
+      return null;
+    }
+
+    // Closest point on segment AB to point P
+    function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-8) return { x: x1, y: y1, t: 0 };
+      const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      return { x: x1 + t * dx, y: y1 + t * dy, t };
+    }
+
+    function hasLineOfSight(x1, y1, x2, y2, solidSegments) {
+      for (let i = 0; i < solidSegments.length; i++) {
+        const s = solidSegments[i];
+        const hit = intersectSegments(x1, y1, x2, y2, s.x1, s.y1, s.x2, s.y2);
+        if (hit && hit.t > 0.001 && hit.t < 0.999) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    /* =========================================================================
+       CLASS: AudioEngine (Procedural Web Audio API Synthesizer)
+       ========================================================================= */
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playEchoPulse(freqId, phase) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const basePitch = FREQ_CONFIG[freqId].pitch;
+
+        const osc = this.ctx.createOscillator();
+        const sub = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = phase > 0 ? 'sine' : 'triangle';
+        sub.type = 'sine';
+
+        osc.frequency.setValueAtTime(basePitch, now);
+        osc.frequency.exponentialRampToValueAtTime(basePitch * (phase > 0 ? 1.12 : 0.86), now + 0.24);
+
+        sub.frequency.setValueAtTime(basePitch * 0.5, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+        osc.connect(gain);
+        sub.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        sub.start(now);
+        osc.stop(now + 0.38);
+        sub.stop(now + 0.38);
+      }
+
+      playCancelInterference() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.35);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(120, now + 0.35);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+
+      playResonanceHit(opened) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = opened ? [440, 554.37, 659.25, 880] : [330, 495];
+        notes.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const start = now + idx * 0.045;
+          osc.frequency.setValueAtTime(f, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + (opened ? 0.55 : 0.28));
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + (opened ? 0.58 : 0.3));
+        });
+      }
+
+      playWrongPhase() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.16);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+
+      playEnemyPing(freqId) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        const f = freqId === 'LOW' ? 95 : 190;
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.25);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      }
+
+      playDetectedWhiteNoise() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.55);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(900, now);
+        filter.Q.setValueAtTime(1.2, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      playBatteryCharge() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.05;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.24);
+        });
+      }
+
+      playSectorClear() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [392.0, 493.88, 587.33, 783.99].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const t = now + i * 0.08;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.58);
+        });
+      }
+
+      playSwitchTick(high) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(high ? 720 : 480, now);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+    }
+
+    /* =========================================================================
+       CLASS: WallSegment (with subdivided local glow bins for crisp sonar)
+       ========================================================================= */
+    class WallSegment {
+      constructor(x1, y1, x2, y2) {
+        this.x1 = x1;
+        this.y1 = y1;
+        this.x2 = x2;
+        this.y2 = y2;
+        this.length = dist(x1, y1, x2, y2);
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        // Unit normal
+        this.nx = -dy / (this.length || 1);
+        this.ny = dx / (this.length || 1);
+
+        // Visual sub-bins (~18px each) so only struck parts of a wall light up
+        this.binCount = Math.max(2, Math.ceil(this.length / 18));
+        this.bins = new Array(this.binCount).fill(null).map(() => ({
+          glow: 0,
+          color: '#00f0ff'
+        }));
+      }
+
+      illuminateAt(u, color, intensity = 1.0) {
+        const idx = clamp(Math.floor(u * this.binCount), 0, this.binCount - 1);
+        const spread = [-1, 0, 1];
+        for (const offset of spread) {
+          const j = idx + offset;
+          if (j >= 0 && j < this.binCount) {
+            const factor = offset === 0 ? 1.0 : 0.55;
+            const target = intensity * factor;
+            if (target >= this.bins[j].glow) {
+              this.bins[j].glow = Math.min(1, target);
+              this.bins[j].color = color;
+            }
+          }
+        }
+      }
+
+      update(dt) {
+        for (let i = 0; i < this.binCount; i++) {
+          if (this.bins[i].glow > 0) {
+            this.bins[i].glow = Math.max(0, this.bins[i].glow - dt * 0.34);
+          }
+        }
+      }
+
+      draw(ctx) {
+        for (let i = 0; i < this.binCount; i++) {
+          const b = this.bins[i];
+          if (b.glow <= 0.01) continue;
+          const t0 = i / this.binCount;
+          const t1 = (i + 1) / this.binCount;
+          const ax = this.x1 + (this.x2 - this.x1) * t0;
+          const ay = this.y1 + (this.y2 - this.y1) * t0;
+          const bx = this.x1 + (this.x2 - this.x1) * t1;
+          const by = this.y1 + (this.y2 - this.y1) * t1;
+
+          ctx.save();
+          ctx.globalAlpha = b.glow;
+          ctx.strokeStyle = b.color;
+          ctx.lineWidth = 2.6;
+          ctx.shadowColor = b.color;
+          ctx.shadowBlur = 10 * b.glow;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    /* =========================================================================
+       CLASS: ResonanceGate (Constructive Interference Puzzle Gate)
+       ========================================================================= */
+    class ResonanceGate {
+      constructor(x1, y1, x2, y2, reqFreq, reqPhase) {
+        this.x1 = x1;
+        this.y1 = y1;
+        this.x2 = x2;
+        this.y2 = y2;
+        this.cx = (x1 + x2) / 2;
+        this.cy = (y1 + y2) / 2;
+        this.length = dist(x1, y1, x2, y2);
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        this.nx = -dy / (this.length || 1);
+        this.ny = dx / (this.length || 1);
+
+        this.reqFreq = reqFreq;
+        this.reqPhase = reqPhase;
+        this.charge = 0; // 0..100
+        this.isOpen = false;
+        this.revealGlow = 0;
+        this.flashTimer = 0;
+        this.hitPulseIds = new Set();
+      }
+
+      illuminate(intensity = 1) {
+        this.revealGlow = Math.max(this.revealGlow, intensity);
+      }
+
+      applyWaveHit(pulse, game) {
+        if (this.isOpen || this.hitPulseIds.has(pulse.id)) return;
+        this.hitPulseIds.add(pulse.id);
+        this.illuminate(1.0);
+
+        if (pulse.freq === this.reqFreq && pulse.phase === this.reqPhase) {
+          // Constructive interference!
+          this.charge = Math.min(100, this.charge + 50);
+          this.flashTimer = 0.4;
+          if (this.charge >= 100) {
+            this.isOpen = true;
+            game.audio.playResonanceHit(true);
+            game.spawnBurst(this.cx, this.cy, '#00ff88', 26, 170);
+            game.navigator.say('Резонанс достигнут! Шлюз разрушен, путь свободен.');
+          } else {
+            game.audio.playResonanceHit(false);
+            game.spawnBurst(this.cx, this.cy, '#00ff88', 12, 95);
+            game.navigator.say(`Конструктивная интерференция (50%). Повторите импульс ${FREQ_CONFIG[this.reqFreq].label} | ${phaseSign(this.reqPhase)}!`);
+          }
+        } else if (pulse.freq === this.reqFreq && pulse.phase !== this.reqPhase) {
+          // Destructive interference drains resonance
+          if (this.charge > 0) {
+            this.charge = Math.max(0, this.charge - 25);
+          }
+          game.audio.playWrongPhase();
+          game.spawnBurst(this.cx, this.cy, '#ffffff', 8, 70);
+          game.navigator.say(`Противофаза ослабила замок! Для резонанса нужна фаза ${phaseSign(this.reqPhase)}.`);
+        } else {
+          // Wrong frequency
+          game.audio.playWrongPhase();
+          game.navigator.say(`Частота не совпадает. Шлюзу требуется ${FREQ_CONFIG[this.reqFreq].label} | ${phaseSign(this.reqPhase)}.`);
+        }
+      }
+
+      update(dt) {
+        if (this.revealGlow > 0) {
+          this.revealGlow = Math.max(0, this.revealGlow - dt * 0.28);
+        }
+        if (this.flashTimer > 0) {
+          this.flashTimer = Math.max(0, this.flashTimer - dt);
+        }
+      }
+
+      draw(ctx) {
+        if (this.isOpen) {
+          // Subtle broken gate endpoints
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 255, 136, 0.35)';
+          ctx.beginPath();
+          ctx.arc(this.x1, this.y1, 4, 0, Math.PI * 2);
+          ctx.arc(this.x2, this.y2, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        const vis = Math.max(this.revealGlow, this.charge > 0 ? 0.45 : 0.1);
+        const col = phaseColor(this.reqPhase);
+
+        ctx.save();
+        ctx.globalAlpha = vis;
+        ctx.strokeStyle = this.flashTimer > 0 ? '#00ff88' : col;
+        ctx.lineWidth = 5;
+        ctx.setLineDash([8, 5]);
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(this.x1, this.y1);
+        ctx.lineTo(this.x2, this.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Resonance charge progress along gate
+        if (this.charge > 0) {
+          const frac = this.charge / 100;
+          ctx.strokeStyle = '#00ff88';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(this.x1, this.y1);
+          ctx.lineTo(this.x1 + (this.x2 - this.x1) * frac, this.y1 + (this.y2 - this.y1) * frac);
+          ctx.stroke();
+        }
+
+        // Signature badge when illuminated
+        if (this.revealGlow > 0.12 || this.charge > 0) {
+          const badgeAlpha = clamp(Math.max(this.revealGlow, this.charge > 0 ? 0.75 : 0), 0, 1);
+          ctx.globalAlpha = badgeAlpha;
+          const label = `ШЛЮЗ: ${FREQ_CONFIG[this.reqFreq].label} | ${phaseSign(this.reqPhase)}`;
+          ctx.font = 'bold 11px Consolas, monospace';
+          const tw = ctx.measureText(label).width;
+          const bx = clamp(this.cx - tw / 2 - 8, 28, ARENA_W - tw - 44);
+          const by = clamp(this.cy - 26, 28, ARENA_H - 40);
+
+          ctx.fillStyle = 'rgba(5, 9, 17, 0.9)';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.2;
+          drawRoundedRect(ctx, bx, by, tw + 16, 22, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, bx + 8, by + 11);
+        }
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================================
+       CLASS: WhiteNoiseScanner (Enemy Antagonist — Destructive Interference)
+       ========================================================================= */
+    class WhiteNoiseScanner {
+      constructor(x, y, freq, phase, period = 3.2, maxRange = 195, patrol = null) {
+        this.x = x;
+        this.y = y;
+        this.freq = freq;
+        this.phase = phase;
+        this.period = period;
+        this.timer = period * 0.45; // initial grace delay
+        this.maxRange = maxRange;
+        this.patrol = patrol; // optional [{x,y}, {x,y}]
+        this.patrolIdx = 1;
+        this.patrolSpeed = 52;
+
+        this.stunTimer = 0;
+        this.revealGlow = 0;
+        this.angle = 0;
+        this.activeRing = null; // { x, y, radius, maxRange, speed, rays, alive }
+      }
+
+      suppress(duration, game, impactX, impactY) {
+        const wasActive = this.activeRing !== null || this.stunTimer <= 0;
+        this.activeRing = null;
+        this.stunTimer = Math.max(this.stunTimer, duration);
+        this.revealGlow = 1.0;
+        if (wasActive) {
+          game.wavesCancelled += 1;
+          game.audio.playCancelInterference();
+          game.spawnShockwave(impactX, impactY, '#ffffff', 75);
+          game.spawnBurst(this.x, this.y, '#ffffff', 20, 150);
+          game.navigator.say(`Противофаза! Волна «Белого Шума» погашена, сканер отключён на ${duration} сек.`);
+        }
+      }
+
+      emitScanWave(game) {
+        const rayCount = 84;
+        const solidSegments = game.getSolidSegments();
+        const maxR = new Float32Array(rayCount);
+        for (let i = 0; i < rayCount; i++) {
+          const a = (i / rayCount) * Math.PI * 2;
+          const ex = this.x + Math.cos(a) * this.maxRange;
+          const ey = this.y + Math.sin(a) * this.maxRange;
+          let bestDist = this.maxRange;
+          for (let j = 0; j < solidSegments.length; j++) {
+            const s = solidSegments[j];
+            const hit = intersectSegments(this.x, this.y, ex, ey, s.x1, s.y1, s.x2, s.y2);
+            if (hit) {
+              const d = hit.t * this.maxRange;
+              if (d < bestDist) bestDist = d;
+            }
+          }
+          maxR[i] = bestDist;
+        }
+        this.activeRing = {
+          x: this.x,
+          y: this.y,
+          radius: 10,
+          maxRange: this.maxRange,
+          speed: this.freq === 'LOW' ? 115 : 155,
+          rayMax: maxR,
+          rayCount
+        };
+        game.audio.playEnemyPing(this.freq);
+      }
+
+      update(dt, game) {
+        this.angle += dt * (this.stunTimer > 0 ? 0.4 : 2.2);
+        if (this.revealGlow > 0) {
+          this.revealGlow = Math.max(0, this.revealGlow - dt * 0.25);
+        }
+
+        if (this.stunTimer > 0) {
+          this.stunTimer = Math.max(0, this.stunTimer - dt);
+          this.activeRing = null;
+          return;
+        }
+
+        // Optional patrol movement
+        if (this.patrol && this.patrol.length >= 2) {
+          const target = this.patrol[this.patrolIdx];
+          const dx = target.x - this.x;
+          const dy = target.y - this.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 4) {
+            this.patrolIdx = (this.patrolIdx + 1) % this.patrol.length;
+          } else {
+            this.x += (dx / d) * this.patrolSpeed * dt;
+            this.y += (dy / d) * this.patrolSpeed * dt;
+          }
+        }
+
+        // Periodic wave emission
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          this.timer = this.period;
+          this.emitScanWave(game);
+        }
+
+        // Update expanding enemy wave ring & check player detection
+        if (this.activeRing) {
+          const ring = this.activeRing;
+          ring.radius += ring.speed * dt;
+          if (ring.radius >= ring.maxRange) {
+            this.activeRing = null;
+          } else {
+            // Check drone hit (within thin wave front band + line of sight)
+            const dDrone = dist(ring.x, ring.y, game.drone.x, game.drone.y);
+            if (Math.abs(dDrone - ring.radius) < game.drone.radius + 5) {
+              if (hasLineOfSight(ring.x, ring.y, game.drone.x, game.drone.y, game.getSolidSegments())) {
+                game.triggerDetection(this);
+              }
+            }
+          }
+        }
+      }
+
+      draw(ctx) {
+        // Draw active red scanning wave (always visible as a danger cue)
+        if (this.activeRing) {
+          const ring = this.activeRing;
+          const fade = clamp(1 - ring.radius / ring.maxRange, 0.1, 1);
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 59, 48, ${0.85 * fade})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 5]);
+          ctx.shadowColor = '#ff3b30';
+          ctx.shadowBlur = 12;
+
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i <= ring.rayCount; i++) {
+            const idx = i % ring.rayCount;
+            const a = (idx / ring.rayCount) * Math.PI * 2;
+            const r = Math.min(ring.radius, ring.rayMax[idx]);
+            const px = ring.x + Math.cos(a) * r;
+            const py = ring.y + Math.sin(a) * r;
+            if (!started) {
+              ctx.moveTo(px, py);
+              started = true;
+            } else {
+              ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        // Scanner body visibility: faintly visible when active, bright when echoed or stunned
+        const vis = Math.max(this.revealGlow, this.stunTimer > 0 ? 0.85 : 0.22);
+        ctx.save();
+        ctx.globalAlpha = vis;
+
+        // Core
+        const isStunned = this.stunTimer > 0;
+        const bodyColor = isStunned ? '#8cd8ff' : '#ff3b30';
+        ctx.fillStyle = isStunned ? 'rgba(140, 216, 255, 0.25)' : 'rgba(255, 59, 48, 0.25)';
+        ctx.strokeStyle = bodyColor;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = bodyColor;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rotating prongs
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI * 2) / 3;
+          ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+          ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Stun countdown ring
+        if (isStunned) {
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, 20, -Math.PI / 2, -Math.PI / 2 + (this.stunTimer / 6) * Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Signature tag when revealed or stunned
+        if (this.revealGlow > 0.12 || isStunned) {
+          ctx.save();
+          ctx.globalAlpha = clamp(Math.max(this.revealGlow, isStunned ? 0.9 : 0), 0, 1);
+          const text = isStunned
+            ? `ПОДАВЛЕН ${this.stunTimer.toFixed(1)}с`
+            : `[${FREQ_CONFIG[this.freq].label} | ${phaseSign(this.phase)}]`;
+          ctx.font = 'bold 11px Consolas, monospace';
+          const tw = ctx.measureText(text).width;
+          const bx = clamp(this.x - tw / 2 - 7, 26, ARENA_W - tw - 42);
+          const by = clamp(this.y - 36, 26, ARENA_H - 34);
+
+          ctx.fillStyle = 'rgba(8, 10, 18, 0.9)';
+          ctx.strokeStyle = isStunned ? '#8cd8ff' : '#ff3b30';
+          ctx.lineWidth = 1.2;
+          drawRoundedRect(ctx, bx, by, tw + 14, 20, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isStunned ? '#d9f4ff' : '#ff8a80';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, bx + 7, by + 10);
+          ctx.restore();
+        }
+      }
+    }
+
+    /* =========================================================================
+       CLASS: BatteryNode
+       ========================================================================= */
+    class BatteryNode {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = 15;
+        this.revealGlow = 0;
+        this.cooldown = 0;
+        this.pulsePhase = Math.random() * Math.PI * 2;
+      }
+
+      update(dt, game) {
+        this.pulsePhase += dt * 3;
+        if (this.revealGlow > 0) this.revealGlow = Math.max(0, this.revealGlow - dt * 0.25);
+        if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
+
+        if (this.cooldown <= 0 && dist(this.x, this.y, game.drone.x, game.drone.y) < this.radius + game.drone.radius + 6) {
+          if (game.drone.battery < 99) {
+            game.drone.battery = 100;
+            this.cooldown = 4.0;
+            this.revealGlow = 1.0;
+            game.audio.playBatteryCharge();
+            game.spawnBurst(this.x, this.y, '#00ff88', 14, 95);
+            game.navigator.say('Заряд батареи «Камертон-7» восстановлен до 100%.');
+          }
+        }
+      }
+
+      draw(ctx) {
+        const ambient = 0.22 + 0.1 * Math.sin(this.pulsePhase);
+        const vis = Math.max(this.revealGlow, ambient);
+        const ready = this.cooldown <= 0;
+
+        ctx.save();
+        ctx.globalAlpha = vis;
+        const col = ready ? '#00ff88' : '#4a6b5a';
+        ctx.strokeStyle = col;
+        ctx.fillStyle = ready ? 'rgba(0, 255, 136, 0.16)' : 'rgba(74, 107, 90, 0.1)';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = ready ? 14 : 4;
+
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Lightning / Battery symbol
+        ctx.fillStyle = col;
+        ctx.font = 'bold 14px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⚡', this.x, this.y + 1);
+
+        if (this.revealGlow > 0.2) {
+          ctx.font = '10px Consolas, monospace';
+          ctx.fillText('ЗАРЯД', this.x, this.y - 22);
+        }
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================================
+       CLASS: Transmitter (Sector Goal / Main Transmitter)
+       ========================================================================= */
+    class Transmitter {
+      constructor(x, y, isMain = false) {
+        this.x = x;
+        this.y = y;
+        this.radius = 22;
+        this.isMain = isMain;
+        this.revealGlow = 0;
+        this.beaconT = 0;
+      }
+
+      update(dt, game) {
+        this.beaconT += dt;
+        if (this.revealGlow > 0) this.revealGlow = Math.max(0, this.revealGlow - dt * 0.22);
+        if (dist(this.x, this.y, game.drone.x, game.drone.y) < this.radius + game.drone.radius + 4) {
+          game.completeSector();
+        }
+      }
+
+      draw(ctx) {
+        // Subtle rhythmic green beacon wave so player senses direction in darkness
+        const waveProg = (this.beaconT % 2.4) / 2.4;
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 255, 136, ${(1 - waveProg) * 0.35})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius + waveProg * 48, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const vis = Math.max(this.revealGlow, 0.35);
+        ctx.globalAlpha = vis;
+        ctx.strokeStyle = '#00ff88';
+        ctx.fillStyle = 'rgba(0, 255, 136, 0.18)';
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = '#00ff88';
+        ctx.shadowBlur = 18;
+
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner diamond
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y - 10);
+        ctx.lineTo(this.x + 10, this.y);
+        ctx.lineTo(this.x, this.y + 10);
+        ctx.lineTo(this.x - 10, this.y);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = '#b9ffdd';
+        ctx.font = 'bold 11px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.isMain ? 'ГЛАВНЫЙ ПЕРЕДАТЧИК' : 'ПЕРЕДАТЧИК', this.x, this.y - 30);
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================================
+       CLASS: WavePulse (Ray-bouncing Echolocation + Wave Interference)
+       ========================================================================= */
+    let NEXT_PULSE_ID = 1;
+
+    class WavePulse {
+      constructor(x, y, freq, phase) {
+        this.id = NEXT_PULSE_ID++;
+        this.originX = x;
+        this.originY = y;
+        this.freq = freq;
+        this.phase = phase;
+        this.color = phaseColor(phase);
+        this.speed = FREQ_CONFIG[freq].speed;
+        this.maxDist = FREQ_CONFIG[freq].maxDist;
+        this.radius = 0;
+        this.alive = true;
+
+        const rayCount = 150;
+        this.rays = [];
+        for (let i = 0; i < rayCount; i++) {
+          const angle = (i / rayCount) * Math.PI * 2;
+          this.rays.push({
+            x: x,
+            y: y,
+            prevX: x,
+            prevY: y,
+            dx: Math.cos(angle),
+            dy: Math.sin(angle),
+            traveled: 0,
+            bounces: 0,
+            alive: true
+          });
+        }
+      }
+
+      update(dt, game) {
+        const step = this.speed * dt;
+        this.radius += step;
+        let anyAlive = false;
+
+        const walls = game.walls;
+        const gates = game.gates;
+        const scanners = game.scanners;
+        const batteries = game.batteries;
+        const transmitter = game.transmitter;
+
+        for (let i = 0; i < this.rays.length; i++) {
+          const r = this.rays[i];
+          if (!r.alive) continue;
+
+          r.prevX = r.x;
+          r.prevY = r.y;
+          const nx = r.x + r.dx * step;
+          const ny = r.y + r.dy * step;
+
+          // Find closest wall or closed gate intersection
+          let bestHit = null;
+          let bestWall = null;
+          let bestGate = null;
+
+          for (let w = 0; w < walls.length; w++) {
+            const seg = walls[w];
+            const hit = intersectSegments(r.x, r.y, nx, ny, seg.x1, seg.y1, seg.x2, seg.y2);
+            if (hit && (!bestHit || hit.t < bestHit.t)) {
+              bestHit = hit;
+              bestWall = seg;
+              bestGate = null;
+            }
+          }
+
+          for (let g = 0; g < gates.length; g++) {
+            const gate = gates[g];
+            if (gate.isOpen) continue;
+            const hit = intersectSegments(r.x, r.y, nx, ny, gate.x1, gate.y1, gate.x2, gate.y2);
+            if (hit && (!bestHit || hit.t < bestHit.t)) {
+              bestHit = hit;
+              bestWall = null;
+              bestGate = gate;
+            }
+          }
+
+          if (bestHit) {
+            const targetObj = bestWall || bestGate;
+            if (bestWall) {
+              bestWall.illuminateAt(bestHit.u, this.color, 1.0 - r.bounces * 0.22);
+            } else if (bestGate) {
+              bestGate.applyWaveHit(this, game);
+            }
+
+            // Reflect ray up to 2 bounces
+            if (r.bounces < 2) {
+              const dot = r.dx * targetObj.nx + r.dy * targetObj.ny;
+              r.dx = r.dx - 2 * dot * targetObj.nx;
+              r.dy = r.dy - 2 * dot * targetObj.ny;
+              r.x = bestHit.x + r.dx * 1.2;
+              r.y = bestHit.y + r.dy * 1.2;
+              r.bounces += 1;
+            } else {
+              r.x = bestHit.x;
+              r.y = bestHit.y;
+              r.alive = false;
+            }
+          } else {
+            r.x = nx;
+            r.y = ny;
+          }
+
+          // Check ray illuminating objects & direct anti-phase cancellation on scanners
+          for (let s = 0; s < scanners.length; s++) {
+            const sc = scanners[s];
+            const dSc = dist(r.x, r.y, sc.x, sc.y);
+            if (dSc < 22) {
+              sc.revealGlow = 1.0;
+              if (this.freq === sc.freq && this.phase === -sc.phase) {
+                sc.suppress(6, game, sc.x, sc.y);
+              }
+            }
+            // Check wave-front vs active enemy wave-front overlap (Destructive Interference!)
+            if (sc.activeRing && this.freq === sc.freq && this.phase === -sc.phase) {
+              const dRing = dist(r.x, r.y, sc.activeRing.x, sc.activeRing.y);
+              if (Math.abs(dRing - sc.activeRing.radius) < 16) {
+                if (hasLineOfSight(sc.activeRing.x, sc.activeRing.y, r.x, r.y, game.getSolidSegments())) {
+                  sc.suppress(6, game, r.x, r.y);
+                }
+              }
+            }
+          }
+
+          for (let b = 0; b < batteries.length; b++) {
+            if (dist(r.x, r.y, batteries[b].x, batteries[b].y) < 24) {
+              batteries[b].revealGlow = 1.0;
+            }
+          }
+
+          if (transmitter && dist(r.x, r.y, transmitter.x, transmitter.y) < 30) {
+            transmitter.revealGlow = 1.0;
+          }
+
+          r.traveled += step;
+          if (r.traveled >= this.maxDist) {
+            r.alive = false;
+          }
+          if (r.alive) anyAlive = true;
+        }
+
+        if (!anyAlive) {
+          this.alive = false;
+        }
+      }
+
+      draw(ctx) {
+        const lifeFrac = clamp(1 - this.radius / this.maxDist, 0, 1);
+        ctx.save();
+        ctx.lineCap = 'round';
+
+        for (let i = 0; i < this.rays.length; i++) {
+          const r = this.rays[i];
+          if (!r.alive) continue;
+          const alpha = clamp(1 - r.traveled / this.maxDist, 0, 1) * (r.bounces === 0 ? 0.92 : 0.65);
+          ctx.strokeStyle = phaseRGBA(this.phase, alpha);
+          ctx.lineWidth = r.bounces === 0 ? 2.1 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(r.prevX, r.prevY);
+          ctx.lineTo(r.x, r.y);
+          ctx.stroke();
+        }
+
+        // Faint sinusoidal ripple marker at origin
+        if (lifeFrac > 0.45) {
+          ctx.strokeStyle = phaseRGBA(this.phase, (lifeFrac - 0.45) * 0.6);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(this.originX, this.originY, this.radius * 0.45, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================================
+       CLASS: Drone («Камертон-7»)
+       ========================================================================= */
+    class Drone {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = 12;
+        this.speed = 188;
+        this.battery = 100;
+        this.freq = 'LOW';
+        this.phase = 1; // +1 or -1
+        this.pulseCooldown = 0;
+        this.facingAngle = 0;
+      }
+
+      update(dt, keys, game) {
+        if (this.pulseCooldown > 0) this.pulseCooldown = Math.max(0, this.pulseCooldown - dt);
+        // Gentle passive battery regeneration so player never soft-locks
+        this.battery = Math.min(100, this.battery + 6.5 * dt);
+
+        let mx = 0;
+        let my = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+        if (mx !== 0 || my !== 0) {
+          const len = Math.hypot(mx, my);
+          mx /= len;
+          my /= len;
+          this.facingAngle = Math.atan2(my, mx);
+
+          this.x += mx * this.speed * dt;
+          this.y += my * this.speed * dt;
+          this.resolveCollisions(game.getSolidSegments());
+        }
+      }
+
+      resolveCollisions(segments) {
+        // Two passes handle corner sliding cleanly without getting stuck
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < segments.length; i++) {
+            const s = segments[i];
+            const cp = closestPointOnSegment(this.x, this.y, s.x1, s.y1, s.x2, s.y2);
+            const dx = this.x - cp.x;
+            const dy = this.y - cp.y;
+            const d = Math.hypot(dx, dy);
+            if (d < this.radius && d > 1e-6) {
+              const push = this.radius - d;
+              this.x += (dx / d) * push;
+              this.y += (dy / d) * push;
+            }
+          }
+        }
+        this.x = clamp(this.x, 20 + this.radius, ARENA_W - 20 - this.radius);
+        this.y = clamp(this.y, 20 + this.radius, ARENA_H - 20 - this.radius);
+      }
+
+      emitPulse(game, free = false) {
+        if (!free) {
+          if (this.pulseCooldown > 0) return false;
+          if (this.battery < 12) {
+            game.navigator.say('Недостаточно заряда батареи! Дождитесь регенерации или найдите узел зарядки.');
+            game.audio.playWrongPhase();
+            return false;
+          }
+          this.battery = Math.max(0, this.battery - 12);
+          this.pulseCooldown = 0.28;
+          game.totalPulses += 1;
+        }
+        game.pulses.push(new WavePulse(this.x, this.y, this.freq, this.phase));
+        game.audio.playEchoPulse(this.freq, this.phase);
+        return true;
+      }
+
+      draw(ctx) {
+        const col = phaseColor(this.phase);
+        ctx.save();
+        // Subtle ambient aura around drone
+        const grad = ctx.createRadialGradient(this.x, this.y, 2, this.x, this.y, 34);
+        grad.addColorStop(0, phaseRGBA(this.phase, 0.28));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Drone chassis
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.facingAngle);
+        ctx.fillStyle = '#0a1424';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 12;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tuning fork / direction indicator
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.lineTo(4, 0);
+        ctx.moveTo(2, -4);
+        ctx.lineTo(8, -4);
+        ctx.moveTo(2, 4);
+        ctx.lineTo(8, 4);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // Phase symbol above drone
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.font = 'bold 11px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(phaseSign(this.phase), this.x, this.y - 16);
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================================
+       CLASS: NavigatorUI (Ally AI «Резонанс»)
+       ========================================================================= */
+    class NavigatorUI {
+      constructor(el) {
+        this.el = el;
+      }
+      say(message) {
+        this.el.textContent = message;
+      }
+    }
+
+    /* =========================================================================
+       LEVEL DEFINITIONS (3 Handcrafted, Solvable Sectors on 960x600 Arena)
+       ========================================================================= */
+    const SECTORS = [
+      {
+        name: '1/3 — «Калибровка»',
+        briefing: 'Сектор 1: Нажмите Пробел/ЛКМ для эхолокации. Пройдите к резонансному шлюзу и откройте его волной 440 Гц | −.',
+        spawn: { x: 95, y: 490 },
+        walls: [
+          // Outer boundary
+          [20, 20, 940, 20], [940, 20, 940, 580], [940, 580, 20, 580], [20, 580, 20, 20],
+          // Left corridor turning up then right (teaches wall-bounce echolocation)
+          [220, 580, 220, 220],
+          [220, 220, 420, 220],
+          [20, 340, 110, 340],
+          // Central partition with gap for Resonance Gate at x=620, y=240..360
+          [620, 20, 620, 240],
+          [620, 360, 620, 580],
+          // Guiding baffle in middle hall
+          [420, 220, 420, 440],
+          [420, 440, 520, 440]
+        ],
+        gates: [
+          { x1: 620, y1: 240, x2: 620, y2: 360, freq: 'HIGH', phase: -1 }
+        ],
+        scanners: [],
+        batteries: [
+          { x: 320, y: 120 },
+          { x: 520, y: 510 }
+        ],
+        transmitter: { x: 830, y: 300, isMain: false }
+      },
+      {
+        name: '2/3 — «Подавление»',
+        briefing: 'Сектор 2: Обнаружены сканеры «Белый Шум»! Определите их частоту и фазу эхом и погасите в противофазе.',
+        spawn: { x: 90, y: 500 },
+        walls: [
+          // Outer boundary
+          [20, 20, 940, 20], [940, 20, 940, 580], [940, 580, 20, 580], [20, 580, 20, 20],
+          // Starting alcove cover
+          [20, 390, 170, 390],
+          [170, 390, 170, 470],
+          // Cover pillar in West-Central room
+          [290, 200, 290, 310],
+          [290, 310, 370, 310],
+          // Middle dividing wall with Resonance Gate at x=540, y=240..360
+          [540, 20, 540, 240],
+          [540, 360, 540, 580],
+          // East wing cover walls protecting approach to Scanner 2 and Transmitter
+          [670, 150, 670, 250],
+          [670, 390, 810, 390]
+        ],
+        gates: [
+          { x1: 540, y1: 240, x2: 540, y2: 360, freq: 'LOW', phase: 1 }
+        ],
+        scanners: [
+          { x: 380, y: 420, freq: 'LOW', phase: 1, period: 3.1, maxRange: 195 },
+          { x: 755, y: 265, freq: 'HIGH', phase: -1, period: 2.9, maxRange: 195 }
+        ],
+        batteries: [
+          { x: 450, y: 110 },
+          { x: 635, y: 505 }
+        ],
+        transmitter: { x: 855, y: 110, isMain: false }
+      },
+      {
+        name: '3/3 — «Ядро Тишины»',
+        briefing: 'Сектор 3: Финальный рубеж. В центре патрулирует сканер. Пройдите два шлюза и активируйте Главный передатчик!',
+        spawn: { x: 85, y: 300 },
+        walls: [
+          // Outer boundary
+          [20, 20, 940, 20], [940, 20, 940, 580], [940, 580, 20, 580], [20, 580, 20, 20],
+          // West wing barrier with Gate 1 at x=360, y=80..200
+          [360, 20, 360, 80],
+          [360, 200, 360, 580],
+          // Safe cover wall near spawn
+          [160, 220, 160, 380],
+          // Central hall cover islands
+          [460, 240, 460, 360],
+          [585, 170, 585, 290],
+          // East core barrier with Gate 2 at x=680, y=400..520
+          [680, 20, 680, 400],
+          [680, 520, 680, 580],
+          // Cover inside East core
+          [780, 340, 870, 340]
+        ],
+        gates: [
+          { x1: 360, y1: 80,  x2: 360, y2: 200, freq: 'LOW',  phase: -1 },
+          { x1: 680, y1: 400, x2: 680, y2: 520, freq: 'HIGH', phase: 1 }
+        ],
+        scanners: [
+          { x: 265, y: 145, freq: 'HIGH', phase: 1, period: 3.0, maxRange: 175 },
+          {
+            x: 520, y: 150, freq: 'LOW', phase: 1, period: 3.1, maxRange: 185,
+            patrol: [{ x: 520, y: 130 }, { x: 520, y: 460 }]
+          },
+          { x: 810, y: 235, freq: 'HIGH', phase: -1, period: 2.8, maxRange: 185 }
+        ],
+        batteries: [
+          { x: 265, y: 495 },
+          { x: 520, y: 530 },
+          { x: 755, y: 110 }
+        ],
+        transmitter: { x: 865, y: 105, isMain: true }
+      }
+    ];
+
+    /* =========================================================================
+       MAIN GAME CONTROLLER
+       ========================================================================= */
+    class PhaseEchoGame {
+      constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.oscCanvas = document.getElementById('osc-canvas');
+        this.oscCtx = this.oscCanvas.getContext('2d');
+
+        this.audio = new AudioEngine();
+        this.navigator = new NavigatorUI(document.getElementById('nav-text'));
+
+        this.state = 'TITLE'; // TITLE | PLAYING | DETECTED | SECTOR_CLEAR | VICTORY | PAUSED
+        this.sectorIdx = 0;
+        this.keys = {};
+
+        this.drone = null;
+        this.walls = [];
+        this.gates = [];
+        this.scanners = [];
+        this.batteries = [];
+        this.transmitter = null;
+        this.pulses = [];
+        this.particles = [];
+        this.shockwaves = [];
+
+        this.detectTimer = 0;
+        this.elapsedTime = 0;
+        this.totalPulses = 0;
+        this.wavesCancelled = 0;
+        this.oscPhase = 0;
+
+        this.bindUI();
+        this.bindInputs();
+        this.handleResize();
+        window.addEventListener('resize', () => this.handleResize());
+
+        this.loadSector(0, false);
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      handleResize() {
+        const wrap = document.getElementById('stage-wrap');
+        const availW = Math.max(320, wrap.clientWidth - 20);
+        const availH = Math.max(240, wrap.clientHeight - 20);
+        const scale = Math.min(availW / ARENA_W, availH / ARENA_H, 1.35);
+        this.canvas.style.width = `${Math.floor(ARENA_W * scale)}px`;
+        this.canvas.style.height = `${Math.floor(ARENA_H * scale)}px`;
+      }
+
+      bindUI() {
+        document.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => btn.blur());
+        });
+
+        document.getElementById('btn-start').addEventListener('click', () => {
+          this.audio.init();
+          this.startNewRun(0);
+        });
+
+        document.querySelectorAll('.sec-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.audio.init();
+            const idx = parseInt(btn.dataset.sector, 10) || 0;
+            this.startNewRun(idx);
+          });
+        });
+
+        document.getElementById('btn-freq').addEventListener('click', () => {
+          this.audio.init();
+          this.toggleFreq();
+        });
+
+        document.getElementById('btn-phase').addEventListener('click', () => {
+          this.audio.init();
+          this.togglePhase();
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+          if (this.state === 'PLAYING' || this.state === 'DETECTED') {
+            this.loadSector(this.sectorIdx, true);
+          }
+        });
+
+        document.getElementById('btn-mute').addEventListener('click', () => {
+          this.audio.init();
+          const m = this.audio.toggleMute();
+          document.getElementById('btn-mute').textContent = m ? '🔇 Без звука' : '🔊 Звук';
+        });
+
+        document.getElementById('btn-help').addEventListener('click', () => {
+          if (this.state === 'PLAYING') {
+            this.state = 'PAUSED';
+            document.getElementById('overlay-help').classList.remove('hidden');
+          } else if (this.state === 'PAUSED') {
+            this.state = 'PLAYING';
+            document.getElementById('overlay-help').classList.add('hidden');
+          }
+        });
+
+        document.getElementById('btn-close-help').addEventListener('click', () => {
+          document.getElementById('overlay-help').classList.add('hidden');
+          if (this.state === 'PAUSED') this.state = 'PLAYING';
+        });
+
+        document.getElementById('btn-next-sector').addEventListener('click', () => {
+          document.getElementById('overlay-sector').classList.add('hidden');
+          this.loadSector(this.sectorIdx + 1, true);
+          this.state = 'PLAYING';
+        });
+
+        document.getElementById('btn-replay').addEventListener('click', () => {
+          document.getElementById('overlay-victory').classList.add('hidden');
+          this.startNewRun(0);
+        });
+      }
+
+      bindInputs() {
+        window.addEventListener('keydown', (e) => {
+          if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+            e.preventDefault();
+          }
+          this.keys[e.code] = true;
+
+          if (e.code === 'KeyH') {
+            document.getElementById('btn-help').click();
+            return;
+          }
+          if (e.code === 'KeyM') {
+            document.getElementById('btn-mute').click();
+            return;
+          }
+
+          if (this.state !== 'PLAYING') return;
+          this.audio.init();
+
+          if (e.code === 'Space' && !e.repeat) {
+            this.drone.emitPulse(this);
+          } else if ((e.code === 'KeyQ' || e.code === 'Digit1') && !e.repeat) {
+            this.setFreq('LOW');
+          } else if ((e.code === 'KeyE' || e.code === 'Digit2') && !e.repeat) {
+            this.setFreq('HIGH');
+          } else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF') && !e.repeat) {
+            this.togglePhase();
+          } else if (e.code === 'KeyR' && !e.repeat) {
+            this.loadSector(this.sectorIdx, true);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        window.addEventListener('blur', () => {
+          this.keys = {};
+        });
+
+        this.canvas.addEventListener('mousedown', (e) => {
+          if (this.state !== 'PLAYING') return;
+          this.audio.init();
+          if (e.button === 0) {
+            this.drone.emitPulse(this);
+          } else if (e.button === 2) {
+            this.togglePhase();
+          }
+        });
+
+        this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      }
+
+      startNewRun(startSectorIdx) {
+        this.elapsedTime = 0;
+        this.totalPulses = 0;
+        this.wavesCancelled = 0;
+        document.getElementById('overlay-title').classList.add('hidden');
+        document.getElementById('overlay-victory').classList.add('hidden');
+        document.getElementById('overlay-sector').classList.add('hidden');
+        this.loadSector(startSectorIdx, true);
+        this.state = 'PLAYING';
+      }
+
+      loadSector(idx, autoPing) {
+        this.sectorIdx = idx;
+        const cfg = SECTORS[idx];
+        this.drone = new Drone(cfg.spawn.x, cfg.spawn.y);
+        this.walls = cfg.walls.map(([x1, y1, x2, y2]) => new WallSegment(x1, y1, x2, y2));
+        this.gates = cfg.gates.map((g) => new ResonanceGate(g.x1, g.y1, g.x2, g.y2, g.freq, g.phase));
+        this.scanners = cfg.scanners.map((s) => new WhiteNoiseScanner(
+          s.x, s.y, s.freq, s.phase, s.period, s.maxRange, s.patrol || null
+        ));
+        this.batteries = cfg.batteries.map((b) => new BatteryNode(b.x, b.y));
+        this.transmitter = new Transmitter(cfg.transmitter.x, cfg.transmitter.y, cfg.transmitter.isMain);
+
+        this.pulses = [];
+        this.particles = [];
+        this.shockwaves = [];
+        this.detectTimer = 0;
+
+        document.getElementById('hud-sector').textContent = cfg.name;
+        this.navigator.say(cfg.briefing);
+        this.updateTuneHUD();
+
+        if (autoPing) {
+          this.drone.emitPulse(this, true);
+        }
+      }
+
+      getSolidSegments() {
+        const list = this.walls.slice();
+        for (let i = 0; i < this.gates.length; i++) {
+          if (!this.gates[i].isOpen) list.push(this.gates[i]);
+        }
+        return list;
+      }
+
+      setFreq(freqId) {
+        if (!this.drone || this.drone.freq === freqId) return;
+        this.drone.freq = freqId;
+        this.audio.playSwitchTick(freqId === 'HIGH');
+        this.updateTuneHUD();
+      }
+
+      toggleFreq() {
+        if (!this.drone) return;
+        this.setFreq(this.drone.freq === 'LOW' ? 'HIGH' : 'LOW');
+      }
+
+      togglePhase() {
+        if (!this.drone) return;
+        this.drone.phase = -this.drone.phase;
+        this.audio.playSwitchTick(this.drone.phase > 0);
+        this.updateTuneHUD();
+      }
+
+      updateTuneHUD() {
+        if (!this.drone) return;
+        const btnFreq = document.getElementById('btn-freq');
+        const hudFreq = document.getElementById('hud-freq');
+        const btnPhase = document.getElementById('btn-phase');
+        const hudPhase = document.getElementById('hud-phase');
+
+        hudFreq.textContent = FREQ_CONFIG[this.drone.freq].fullLabel;
+        btnFreq.className = `tune-btn ${this.drone.freq === 'LOW' ? 'freq-low' : 'freq-high'}`;
+
+        hudPhase.textContent = `ФАЗА: ${phaseSign(this.drone.phase)}`;
+        btnPhase.className = `tune-btn ${this.drone.phase > 0 ? 'phase-pos' : 'phase-neg'}`;
+      }
+
+      updateBatteryHUD() {
+        const pct = Math.round(this.drone.battery);
+        document.getElementById('battery-val').textContent = `${pct}%`;
+        const fill = document.getElementById('battery-fill');
+        fill.style.width = `${pct}%`;
+        if (pct < 25) {
+          fill.style.background = 'linear-gradient(90deg, #ff3b30, #ff7b54)';
+        } else if (pct < 55) {
+          fill.style.background = 'linear-gradient(90deg, #d99b00, #ffd659)';
+        } else {
+          fill.style.background = 'linear-gradient(90deg, #00c46a, #00ff88)';
+        }
+      }
+
+      triggerDetection(scanner) {
+        if (this.state !== 'PLAYING') return;
+        this.state = 'DETECTED';
+        this.detectTimer = 1.15;
+        scanner.revealGlow = 1.0;
+        this.audio.playDetectedWhiteNoise();
+        this.spawnBurst(this.drone.x, this.drone.y, '#ff3b30', 28, 180);
+        this.navigator.say('ТРЕВОГА! «Белый Шум» запеленговал дрона. Экстренный перезапуск сектора...');
+      }
+
+      completeSector() {
+        if (this.state !== 'PLAYING') return;
+        this.audio.playSectorClear();
+        this.spawnBurst(this.transmitter.x, this.transmitter.y, '#00ff88', 35, 200);
+
+        if (this.sectorIdx < SECTORS.length - 1) {
+          this.state = 'SECTOR_CLEAR';
+          document.getElementById('sector-done-title').textContent = `СЕКТОР ${this.sectorIdx + 1} ПРОЙДЕН`;
+          document.getElementById('sector-done-msg').textContent =
+            `Сигнал синхронизирован. Следующий участок: ${SECTORS[this.sectorIdx + 1].name}.`;
+          document.getElementById('overlay-sector').classList.remove('hidden');
+        } else {
+          this.state = 'VICTORY';
+          const mins = String(Math.floor(this.elapsedTime / 60)).padStart(2, '0');
+          const secs = String(Math.floor(this.elapsedTime % 60)).padStart(2, '0');
+          document.getElementById('stat-time').textContent = `${mins}:${secs}`;
+          document.getElementById('stat-pulses').textContent = String(this.totalPulses);
+          document.getElementById('stat-cancels').textContent = String(this.wavesCancelled);
+          document.getElementById('overlay-victory').classList.remove('hidden');
+        }
+      }
+
+      spawnBurst(x, y, color, count, maxSpeed) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 25 + Math.random() * maxSpeed;
+          this.particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 0.45 + Math.random() * 0.4,
+            maxLife: 0.85,
+            color,
+            size: 1.8 + Math.random() * 2.2
+          });
+        }
+      }
+
+      spawnShockwave(x, y, color, maxRadius) {
+        this.shockwaves.push({ x, y, radius: 6, maxRadius, color, alpha: 1 });
+      }
+
+      update(dt) {
+        this.oscPhase += dt * (this.drone && this.drone.freq === 'HIGH' ? 14 : 6);
+
+        if (this.state === 'DETECTED') {
+          this.detectTimer -= dt;
+          this.updateEffects(dt);
+          if (this.detectTimer <= 0) {
+            this.loadSector(this.sectorIdx, true);
+            this.state = 'PLAYING';
+          }
+          return;
+        }
+
+        if (this.state !== 'PLAYING') return;
+
+        this.elapsedTime += dt;
+        this.drone.update(dt, this.keys, this);
+        this.updateBatteryHUD();
+
+        for (let i = 0; i < this.walls.length; i++) this.walls[i].update(dt);
+        for (let i = 0; i < this.gates.length; i++) this.gates[i].update(dt);
+        for (let i = 0; i < this.batteries.length; i++) this.batteries[i].update(dt, this);
+        for (let i = 0; i < this.scanners.length; i++) this.scanners[i].update(dt, this);
+        if (this.transmitter) this.transmitter.update(dt, this);
+
+        for (let i = this.pulses.length - 1; i >= 0; i--) {
+          this.pulses[i].update(dt, this);
+          if (!this.pulses[i].alive) this.pulses.splice(i, 1);
+        }
+
+        this.updateEffects(dt);
+      }
+
+      updateEffects(dt) {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          p.life -= dt;
+          if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+          const sw = this.shockwaves[i];
+          sw.radius += 220 * dt;
+          sw.alpha = clamp(1 - sw.radius / sw.maxRadius, 0, 1);
+          if (sw.radius >= sw.maxRadius) this.shockwaves.splice(i, 1);
+        }
+      }
+
+      drawOscilloscope() {
+        const ctx = this.oscCtx;
+        const w = this.oscCanvas.width;
+        const h = this.oscCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Center axis
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        if (!this.drone) return;
+        const cycles = this.drone.freq === 'LOW' ? 2.0 : 5.0;
+        const col = phaseColor(this.drone.phase);
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 2) {
+          const t = (x / w) * Math.PI * 2 * cycles;
+          const y = h / 2 - Math.sin(t + this.oscPhase) * (h * 0.34) * this.drone.phase;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      draw() {
+        const ctx = this.ctx;
+        // Pitch black wave-physics lab
+        ctx.fillStyle = '#05070c';
+        ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+        // Extremely faint tactical grid (barely perceptible)
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.022)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 20; x <= ARENA_W - 20; x += 40) {
+          ctx.moveTo(x, 20);
+          ctx.lineTo(x, ARENA_H - 20);
+        }
+        for (let y = 20; y <= ARENA_H - 20; y += 40) {
+          ctx.moveTo(20, y);
+          ctx.lineTo(ARENA_W - 20, y);
+        }
+        ctx.stroke();
+
+        // Draw illuminated walls & gates
+        for (let i = 0; i < this.walls.length; i++) this.walls[i].draw(ctx);
+        for (let i = 0; i < this.gates.length; i++) this.gates[i].draw(ctx);
+
+        // Draw entities
+        for (let i = 0; i < this.batteries.length; i++) this.batteries[i].draw(ctx);
+        if (this.transmitter) this.transmitter.draw(ctx);
+        for (let i = 0; i < this.scanners.length; i++) this.scanners[i].draw(ctx);
+
+        // Draw sonar waves
+        for (let i = 0; i < this.pulses.length; i++) this.pulses[i].draw(ctx);
+
+        // Draw shockwaves & sparks
+        for (let i = 0; i < this.shockwaves.length; i++) {
+          const sw = this.shockwaves[i];
+          ctx.save();
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = sw.alpha;
+          ctx.lineWidth = 3;
+          ctx.shadowColor = sw.color;
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < this.particles.length; i++) {
+          const p = this.particles[i];
+          ctx.save();
+          ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Draw Drone
+        if (this.drone) this.drone.draw(ctx);
+
+        // White-noise glitch flash when detected
+        if (this.state === 'DETECTED') {
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 35, 35, ${0.22 + Math.random() * 0.16})`;
+          ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+          for (let i = 0; i < 18; i++) {
+            const ry = Math.random() * ARENA_H;
+            const rh = 2 + Math.random() * 10;
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.08 + Math.random() * 0.2})`;
+            ctx.fillRect(0, ry, ARENA_W, rh);
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 26px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.shadowColor = '#ff3b30';
+          ctx.shadowBlur = 18;
+          ctx.fillText('ОБНАРУЖЕНИЕ // БЕЛЫЙ ШУМ', ARENA_W / 2, ARENA_H / 2);
+          ctx.restore();
+        }
+
+        this.drawOscilloscope();
+      }
+
+      loop(now) {
+        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        this.lastTime = now;
+        this.update(dt);
+        this.draw();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.__phaseEcho = new PhaseEchoGame();
+    });
+  </script>
+</body>
+</html>
